@@ -22,14 +22,14 @@ struct Outbreaks {
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct CountriesArgs {
-    /// Disease id exactly as returned by outbreaks_list_diseases (e.g. "mpox").
+    /// Full disease name exactly as listed by outbreaks_list_diseases, case-insensitive (e.g. "Mpox"); partial names return nothing.
     disease: String,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct MeasuresArgs {
-    /// Disease id exactly as returned by outbreaks_list_diseases (e.g. "mpox").
+    /// Full disease name exactly as listed by outbreaks_list_diseases, case-insensitive (e.g. "Mpox"); partial names return nothing.
     disease: String,
     /// Inclusive start date, YYYY-MM-DD (e.g. "2024-01-01").
     since: String,
@@ -61,11 +61,12 @@ impl Outbreaks {
     #[tool(
         name = "outbreaks_list_diseases",
         title = "List diseases",
-        description = "List the diseases that have outbreak surveillance data (WHO, CDC, ECDC, \
-                       WOAH). Returns JSON with, per disease: id, group, affected population, \
-                       sources and first/last observation dates. Call this first: the other \
-                       tools need a disease id from here, and the dates bound what \
-                       outbreaks_get_measures can return. Read-only, no arguments.",
+        description = "List the diseases that have case and death data (sources: OWID, WHO, \
+                       WHO GHO, FluNet, OpenDengue, NCDC, INSP). Returns JSON with, per \
+                       disease: full name, group, affected population, sources and first/last \
+                       observation dates. Call this first: the other tools need the full \
+                       disease name from here (partial names return nothing), and the dates \
+                       bound what outbreaks_get_measures can return. Read-only, no arguments.",
         input_schema = no_params(),
         annotations(
             read_only_hint = true,
@@ -81,7 +82,7 @@ impl Outbreaks {
     #[tool(
         name = "outbreaks_list_countries",
         title = "List countries for a disease",
-        description = "List the countries that have surveillance data for one disease. Returns \
+        description = "List the countries that have case and death data for one disease. Returns \
                        JSON with the names to pass as `country` to outbreaks_get_measures. Use \
                        it to check a country is covered or to get its exact spelling. Read-only.",
         annotations(
@@ -102,14 +103,20 @@ impl Outbreaks {
     #[tool(
         name = "outbreaks_get_measures",
         title = "Get case and death counts",
-        description = "Get reported case and death counts for one disease over a date range, \
-                       per country. Returns JSON with new and cumulative counts per date. \
+        description = "Get case and death counts for one disease over a date range, per \
+                       country. Returns JSON `items` (newest first) with new and cumulative \
+                       counts per date, each naming its `disease`, `source`, `url` and \
+                       `license`, plus a `truncated` flag. Cite `source` and `url` with every \
+                       figure you report. When `newCasesDerived` or `newDeathsDerived` is true, \
+                       describe that figure as calculated from running totals, not as published \
+                       by the source. When `truncated` is true the oldest rows were left out: \
+                       narrow the date range or set `country` and call again. Pass the full \
+                       disease name from outbreaks_list_diseases: partial names return nothing. \
                        Reporting frequency varies by disease and source, so do not assume one \
-                       record per day or read a missing date as zero. Get the disease id and \
-                       its date coverage from outbreaks_list_diseases and country names from \
-                       outbreaks_list_countries. Responses can be very large and the \
-                       API is rate-limited: keep ranges narrow (weeks, not years) and set \
-                       `country` when possible. Read-only.",
+                       record per day or read a missing date as zero. Get country names from \
+                       outbreaks_list_countries. Responses can be very large and the API is \
+                       rate-limited: keep ranges narrow (weeks, not years) and set `country` \
+                       when possible. Read-only.",
         annotations(
             read_only_hint = true,
             destructive_hint = false,
@@ -188,7 +195,7 @@ impl Outbreaks {
             .unwrap_or(body);
         let hint = match status {
             reqwest::StatusCode::BAD_REQUEST | reqwest::StatusCode::NOT_FOUND => {
-                " (check the disease id with outbreaks_list_diseases and the country with \
+                " (check the full disease name with outbreaks_list_diseases and the country with \
                  outbreaks_list_countries)"
             }
             reqwest::StatusCode::TOO_MANY_REQUESTS => {
@@ -221,7 +228,7 @@ fn is_date(value: &str) -> bool {
 }
 
 fn empty_disease() -> CallToolResult {
-    tool_error("`disease` is empty: pass a disease id from outbreaks_list_diseases".into())
+    tool_error("`disease` is empty: pass a full disease name from outbreaks_list_diseases".into())
 }
 
 fn tool_error(message: String) -> CallToolResult {
@@ -231,10 +238,12 @@ fn tool_error(message: String) -> CallToolResult {
 #[tool_handler(
     router = self.tool_router,
     name = "outbreaks-mcp",
-    instructions = "Outbreak surveillance data (WHO, CDC, ECDC, WOAH): reported case and \
-                    death counts per disease and country, at a frequency that varies by \
-                    disease and source. Start with outbreaks_list_diseases for \
-                    disease ids and date coverage. All tools are read-only and need no \
+    instructions = "Disease case and death data from the Disease API (sources: OWID, WHO, \
+                    WHO GHO, FluNet, OpenDengue, NCDC, INSP), per disease and country, at a \
+                    frequency that varies by disease and source. Every figure names its \
+                    source, URL and licence: cite them, and call a figure calculated when \
+                    its Derived flag is true. Start with outbreaks_list_diseases for full \
+                    disease names and date coverage. All tools are read-only and need no \
                     credentials; the API URL comes from OUTBREAKS_API_URL."
 )]
 impl ServerHandler for Outbreaks {}
@@ -279,11 +288,13 @@ mod tests {
         let api = MockServer::start().await;
         Mock::given(method("GET"))
             .and(path("/api/measures"))
-            .and(query_param("disease", "mpox"))
+            .and(query_param("disease", "Mpox"))
             .and(query_param("since", "2024-01-01"))
             .and(query_param("until", "2024-01-31"))
             .and(query_param("country", "France"))
-            .respond_with(ResponseTemplate::new(200).set_body_string(r#"{"items":[]}"#))
+            .respond_with(
+                ResponseTemplate::new(200).set_body_string(r#"{"items":[],"truncated":false}"#),
+            )
             .expect(1)
             .mount(&api)
             .await;
@@ -291,7 +302,7 @@ mod tests {
 
         let result = server
             .get_measures(Parameters(MeasuresArgs {
-                disease: "mpox".into(),
+                disease: "Mpox".into(),
                 since: "2024-01-01".into(),
                 until: "2024-01-31".into(),
                 country: Some("France".into()),
@@ -299,7 +310,7 @@ mod tests {
             .await;
 
         assert_eq!(result.is_error, Some(false));
-        assert_eq!(text(&result), r#"{"items":[]}"#);
+        assert_eq!(text(&result), r#"{"items":[],"truncated":false}"#);
         let requests = api.received_requests().await.expect("recording is on");
         assert!(!requests[0].headers.contains_key("authorization"));
         assert!(!requests[0].headers.contains_key("x-app-id"));
@@ -329,7 +340,7 @@ mod tests {
         let server = Outbreaks::new("http://unused");
         let call = |since: &str, until: &str| {
             server.get_measures(Parameters(MeasuresArgs {
-                disease: "mpox".into(),
+                disease: "Mpox".into(),
                 since: since.into(),
                 until: until.into(),
                 country: None,
@@ -359,7 +370,7 @@ mod tests {
 
         let result = measures(" ", None).await;
         assert!(text(&result).contains("`disease` is empty"));
-        let result = measures("mpox", Some("")).await;
+        let result = measures("Mpox", Some("")).await;
         assert!(text(&result).contains("`country` is empty"));
         let result = server
             .list_countries(Parameters(CountriesArgs { disease: "".into() }))
@@ -376,7 +387,7 @@ mod tests {
     #[test]
     fn misspelled_arguments_are_rejected() {
         let error = serde_json::from_value::<MeasuresArgs>(serde_json::json!({
-            "disease": "mpox", "since": "2024-01-01", "until": "2024-01-31", "contry": "France"
+            "disease": "Mpox", "since": "2024-01-01", "until": "2024-01-31", "contry": "France"
         }))
         .err()
         .expect("unknown field is an error")
@@ -386,7 +397,7 @@ mod tests {
             "{error}"
         );
         assert!(
-            serde_json::from_value::<CountriesArgs>(serde_json::json!({"disease": "mpox", "x": 1}))
+            serde_json::from_value::<CountriesArgs>(serde_json::json!({"disease": "Mpox", "x": 1}))
                 .is_err()
         );
     }
