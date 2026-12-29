@@ -15,9 +15,9 @@ All tools are read-only and return the API's JSON as text. Errors (bad dates, AP
 
 | Tool | Summary | Parameters |
 |------|---------|------------|
-| `outbreaks_list_diseases` | List the diseases that have case and death data. Start here. | none |
-| `outbreaks_list_countries` | List the countries that have data for one disease. | `disease` (full name from `outbreaks_list_diseases`, e.g. `Mpox`) |
-| `outbreaks_get_measures` | Get case and death counts for one disease over a date range, per country. Reporting frequency varies by disease and source. | `disease`; `since`, `until` (inclusive, `YYYY-MM-DD`); `country` (optional, e.g. `France`) |
+| `disease_list_diseases` | List the diseases that have case and death data. Start here. | none |
+| `disease_list_countries` | List the countries that have data for one disease. | `disease` (full name from `disease_list_diseases`, e.g. `Mpox`) |
+| `disease_get_measures` | Get case and death counts for one disease over a date range, per country. Reporting frequency varies by disease and source. | `disease`; `since`, `until` (inclusive, `YYYY-MM-DD`); `country` (optional, e.g. `France`) |
 
 `disease` is the full name, case-insensitive: partial names return nothing.
 
