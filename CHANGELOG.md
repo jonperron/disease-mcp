@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.0](https://github.com/jonperron/outbreaks-mcp/compare/outbreaks-mcp-v1.0.1...outbreaks-mcp-v1.1.0) (2026-12-29)
+
+
+### Features
+
+* describe the Disease API v5 data to the assistant ([#10](https://github.com/jonperron/outbreaks-mcp/issues/10)) ([66b6f8e](https://github.com/jonperron/outbreaks-mcp/commit/66b6f8eda14e382556992cbbb419f62583da6c37))
+
 ## [1.0.1](https://github.com/jonperron/outbreaks-mcp/compare/outbreaks-mcp-v1.0.0...outbreaks-mcp-v1.0.1) (2026-12-26)
 
 
