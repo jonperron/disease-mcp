@@ -1,8 +1,9 @@
 # outbreaks-mcp
 
 **TL;DR for humans:** an [MCP](https://modelcontextprotocol.io) server that lets an AI
-assistant look up disease outbreak data (reported cases and deaths from WHO, CDC, ECDC and
-WOAH) through the outbreaks API. All you need is the API's URL: no registration, no
+assistant look up disease case and death data (from OWID, WHO, WHO GHO, FluNet,
+OpenDengue, NCDC and INSP) through the [Disease API](https://disease.blackcatzlab.tech).
+Every figure comes with its source, source URL and licence. All you need is the API's URL: no registration, no
 token. Install with
 `cargo install --locked --git https://github.com/jonperron/outbreaks-mcp`, then add it
 to your client (below).
@@ -14,9 +15,18 @@ All tools are read-only and return the API's JSON as text. Errors (bad dates, AP
 
 | Tool | Summary | Parameters |
 |------|---------|------------|
-| `outbreaks_list_diseases` | List the diseases that have outbreak surveillance data. Start here. | none |
-| `outbreaks_list_countries` | List the countries that have data for one disease. | `disease` (id from `outbreaks_list_diseases`, e.g. `mpox`) |
-| `outbreaks_get_measures` | Get reported case and death counts for one disease over a date range, per country. Reporting frequency varies by disease and source. | `disease`; `since`, `until` (inclusive, `YYYY-MM-DD`); `country` (optional, e.g. `France`) |
+| `outbreaks_list_diseases` | List the diseases that have case and death data. Start here. | none |
+| `outbreaks_list_countries` | List the countries that have data for one disease. | `disease` (full name from `outbreaks_list_diseases`, e.g. `Mpox`) |
+| `outbreaks_get_measures` | Get case and death counts for one disease over a date range, per country. Reporting frequency varies by disease and source. | `disease`; `since`, `until` (inclusive, `YYYY-MM-DD`); `country` (optional, e.g. `France`) |
+
+`disease` is the full name, case-insensitive: partial names return nothing.
+
+The tool descriptions tell the assistant to:
+
+- cite each figure's `source` and `url`;
+- describe a figure as calculated when its `newCasesDerived` or `newDeathsDerived` flag is
+  true (calculated from running totals, not published by the source);
+- narrow the request when the response says `truncated` (the oldest rows were left out).
 
 The API is rate-limited: keep date ranges narrow and filter by country.
 
