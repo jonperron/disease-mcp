@@ -9,11 +9,11 @@ use rmcp::{
 };
 use serde::Deserialize;
 
-/// Thin MCP client over the outbreaks API, which needs no credentials.
+/// Thin MCP client over the Disease API, which needs no credentials.
 /// The URL may be empty so the server still starts and lists tools (e.g. for
 /// Glama introspection); tool calls then fail with a configuration error.
 #[derive(Clone)]
-struct Outbreaks {
+struct Disease {
     http: reqwest::Client,
     base_url: String,
     tool_router: ToolRouter<Self>,
@@ -22,20 +22,20 @@ struct Outbreaks {
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct CountriesArgs {
-    /// Full disease name exactly as listed by outbreaks_list_diseases, case-insensitive (e.g. "Mpox"); partial names return nothing.
+    /// Full disease name exactly as listed by disease_list_diseases, case-insensitive (e.g. "Mpox"); partial names return nothing.
     disease: String,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct MeasuresArgs {
-    /// Full disease name exactly as listed by outbreaks_list_diseases, case-insensitive (e.g. "Mpox"); partial names return nothing.
+    /// Full disease name exactly as listed by disease_list_diseases, case-insensitive (e.g. "Mpox"); partial names return nothing.
     disease: String,
     /// Inclusive start date, YYYY-MM-DD (e.g. "2024-01-01").
     since: String,
     /// Inclusive end date, YYYY-MM-DD (e.g. "2024-01-31"); must not be before `since`.
     until: String,
-    /// Optional country name from outbreaks_list_countries, case-insensitive (e.g. "France"); omit for all countries.
+    /// Optional country name from disease_list_countries, case-insensitive (e.g. "France"); omit for all countries.
     country: Option<String>,
 }
 
@@ -46,7 +46,7 @@ struct MeasuresArgs {
 struct NoArgs {}
 
 #[tool_router]
-impl Outbreaks {
+impl Disease {
     fn new(base_url: &str) -> Self {
         Self {
             http: reqwest::Client::builder()
@@ -59,14 +59,14 @@ impl Outbreaks {
     }
 
     #[tool(
-        name = "outbreaks_list_diseases",
+        name = "disease_list_diseases",
         title = "List diseases",
         description = "List the diseases that have case and death data (sources: OWID, WHO, \
                        WHO GHO, FluNet, OpenDengue, NCDC, INSP). Returns JSON with, per \
                        disease: full name, group, affected population, sources and first/last \
                        observation dates. Call this first: the other tools need the full \
                        disease name from here (partial names return nothing), and the dates \
-                       bound what outbreaks_get_measures can return. Read-only, no arguments.",
+                       bound what disease_get_measures can return. Read-only, no arguments.",
         input_schema = no_params(),
         annotations(
             read_only_hint = true,
@@ -80,10 +80,10 @@ impl Outbreaks {
     }
 
     #[tool(
-        name = "outbreaks_list_countries",
+        name = "disease_list_countries",
         title = "List countries for a disease",
         description = "List the countries that have case and death data for one disease. Returns \
-                       JSON with the names to pass as `country` to outbreaks_get_measures. Use \
+                       JSON with the names to pass as `country` to disease_get_measures. Use \
                        it to check a country is covered or to get its exact spelling. Read-only.",
         annotations(
             read_only_hint = true,
@@ -101,7 +101,7 @@ impl Outbreaks {
     }
 
     #[tool(
-        name = "outbreaks_get_measures",
+        name = "disease_get_measures",
         title = "Get case and death counts",
         description = "Get case and death counts for one disease over a date range, per \
                        country. Returns JSON `items` (newest first) with new and cumulative \
@@ -111,10 +111,10 @@ impl Outbreaks {
                        describe that figure as calculated from running totals, not as published \
                        by the source. When `truncated` is true the oldest rows were left out: \
                        narrow the date range or set `country` and call again. Pass the full \
-                       disease name from outbreaks_list_diseases: partial names return nothing. \
+                       disease name from disease_list_diseases: partial names return nothing. \
                        Reporting frequency varies by disease and source, so do not assume one \
                        record per day or read a missing date as zero. Get country names from \
-                       outbreaks_list_countries. Responses can be very large and the API is \
+                       disease_list_countries. Responses can be very large and the API is \
                        rate-limited: keep ranges narrow (weeks, not years) and set `country` \
                        when possible. Read-only.",
         annotations(
@@ -131,7 +131,7 @@ impl Outbreaks {
         if args.country.as_deref().is_some_and(|c| c.trim().is_empty()) {
             return tool_error(
                 "`country` is empty: omit it for all countries, or pass a name from \
-                 outbreaks_list_countries"
+                 disease_list_countries"
                     .into(),
             );
         }
@@ -161,13 +161,13 @@ impl Outbreaks {
     }
 }
 
-impl Outbreaks {
+impl Disease {
     /// GETs `path` and maps the outcome to a tool result: the JSON body as text on
     /// success, a tool error carrying the status and API message otherwise.
     async fn get(&self, path: &str, query: &[(&str, &str)]) -> CallToolResult {
         if self.base_url.trim().is_empty() {
             return tool_error(
-                "outbreaks-mcp is not configured: set OUTBREAKS_API_URL in the server environment."
+                "disease-mcp is not configured: set DISEASE_API_URL in the server environment."
                     .into(),
             );
         }
@@ -179,12 +179,12 @@ impl Outbreaks {
             .await;
         let response = match response {
             Ok(response) => response,
-            Err(e) => return tool_error(format!("request to outbreaks API failed: {e}")),
+            Err(e) => return tool_error(format!("request to Disease API failed: {e}")),
         };
         let status = response.status();
         let body = match response.text().await {
             Ok(body) => body,
-            Err(e) => return tool_error(format!("reading outbreaks API response failed: {e}")),
+            Err(e) => return tool_error(format!("reading Disease API response failed: {e}")),
         };
         if status.is_success() {
             return CallToolResult::success(vec![ContentBlock::text(body)]);
@@ -195,15 +195,15 @@ impl Outbreaks {
             .unwrap_or(body);
         let hint = match status {
             reqwest::StatusCode::BAD_REQUEST | reqwest::StatusCode::NOT_FOUND => {
-                " (check the full disease name with outbreaks_list_diseases and the country with \
-                 outbreaks_list_countries)"
+                " (check the full disease name with disease_list_diseases and the country with \
+                 disease_list_countries)"
             }
             reqwest::StatusCode::TOO_MANY_REQUESTS => {
                 " (rate-limited: wait, then narrow the request)"
             }
             _ => "",
         };
-        tool_error(format!("outbreaks API returned {status}: {message}{hint}"))
+        tool_error(format!("Disease API returned {status}: {message}{hint}"))
     }
 }
 
@@ -228,7 +228,7 @@ fn is_date(value: &str) -> bool {
 }
 
 fn empty_disease() -> CallToolResult {
-    tool_error("`disease` is empty: pass a full disease name from outbreaks_list_diseases".into())
+    tool_error("`disease` is empty: pass a full disease name from disease_list_diseases".into())
 }
 
 fn tool_error(message: String) -> CallToolResult {
@@ -237,16 +237,16 @@ fn tool_error(message: String) -> CallToolResult {
 
 #[tool_handler(
     router = self.tool_router,
-    name = "outbreaks-mcp",
+    name = "disease-mcp",
     instructions = "Disease case and death data from the Disease API (sources: OWID, WHO, \
                     WHO GHO, FluNet, OpenDengue, NCDC, INSP), per disease and country, at a \
                     frequency that varies by disease and source. Every figure names its \
                     source, URL and licence: cite them, and call a figure calculated when \
-                    its Derived flag is true. Start with outbreaks_list_diseases for full \
+                    its Derived flag is true. Start with disease_list_diseases for full \
                     disease names and date coverage. All tools are read-only and need no \
-                    credentials; the API URL comes from OUTBREAKS_API_URL."
+                    credentials; the API URL comes from DISEASE_API_URL."
 )]
-impl ServerHandler for Outbreaks {}
+impl ServerHandler for Disease {}
 
 fn env(name: &str) -> String {
     std::env::var(name).unwrap_or_default()
@@ -254,14 +254,18 @@ fn env(name: &str) -> String {
 
 #[tokio::main]
 async fn main() {
-    let server = Outbreaks::new(&env("OUTBREAKS_API_URL"));
+    // shortcut: OUTBREAKS_API_URL is the pre-rename name, drop it in the next major release.
+    let url = Some(env("DISEASE_API_URL"))
+        .filter(|url| !url.trim().is_empty())
+        .unwrap_or_else(|| env("OUTBREAKS_API_URL"));
+    let server = Disease::new(&url);
     // stdout is the MCP channel: diagnostics go to stderr only.
     let result = match server.serve(stdio()).await {
         Ok(service) => service.waiting().await.map(drop).map_err(|e| e.to_string()),
         Err(e) => Err(e.to_string()),
     };
     if let Err(e) = result {
-        eprintln!("outbreaks-mcp: {e}");
+        eprintln!("disease-mcp: {e}");
         std::process::exit(1);
     }
 }
@@ -298,7 +302,7 @@ mod tests {
             .expect(1)
             .mount(&api)
             .await;
-        let server = Outbreaks::new(&api.uri());
+        let server = Disease::new(&api.uri());
 
         let result = server
             .get_measures(Parameters(MeasuresArgs {
@@ -318,15 +322,15 @@ mod tests {
 
     #[test]
     fn tools_are_listed_in_stable_order_with_strict_empty_schema() {
-        let server = Outbreaks::new("");
+        let server = Disease::new("");
         let tools = server.tool_router.list_all();
         let names: Vec<&str> = tools.iter().map(|t| t.name.as_ref()).collect();
         assert_eq!(
             names,
             [
-                "outbreaks_get_measures",
-                "outbreaks_list_countries",
-                "outbreaks_list_diseases"
+                "disease_get_measures",
+                "disease_list_countries",
+                "disease_list_diseases"
             ]
         );
         assert_eq!(
@@ -337,7 +341,7 @@ mod tests {
 
     #[tokio::test]
     async fn invalid_dates_become_actionable_tool_errors() {
-        let server = Outbreaks::new("http://unused");
+        let server = Disease::new("http://unused");
         let call = |since: &str, until: &str| {
             server.get_measures(Parameters(MeasuresArgs {
                 disease: "Mpox".into(),
@@ -358,7 +362,7 @@ mod tests {
 
     #[tokio::test]
     async fn empty_disease_or_country_is_rejected_with_guidance() {
-        let server = Outbreaks::new("http://unused");
+        let server = Disease::new("http://unused");
         let measures = |disease: &str, country: Option<&str>| {
             server.get_measures(Parameters(MeasuresArgs {
                 disease: disease.into(),
@@ -404,12 +408,12 @@ mod tests {
 
     #[tokio::test]
     async fn missing_config_becomes_tool_error() {
-        let server = Outbreaks::new(" ");
+        let server = Disease::new(" ");
 
         let result = server.list_diseases(Parameters(NoArgs {})).await;
 
         assert_eq!(result.is_error, Some(true));
         let message = text(&result);
-        assert!(message.contains("OUTBREAKS_API_URL"), "{message}");
+        assert!(message.contains("DISEASE_API_URL"), "{message}");
     }
 }

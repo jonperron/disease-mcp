@@ -1,7 +1,7 @@
 # AGENTS.md
 
-Stdio MCP server (Rust, `rmcp`) wrapping the outbreaks API. All code is in
-`src/main.rs`: the `Outbreaks` server, its three read-only tools, and tests
+Stdio MCP server (Rust, `rmcp`) wrapping the Disease API. All code is in
+`src/main.rs`: the `Disease` server, its three read-only tools, and tests
 against a `wiremock` mock API.
 
 ## Rules
