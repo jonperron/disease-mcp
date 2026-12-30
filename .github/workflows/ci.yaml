@@ -66,7 +66,7 @@ jobs:
           context: .
           file: Dockerfile
           load: true
-          tags: outbreaks-mcp:ci
+          tags: disease-mcp:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -77,7 +77,7 @@ jobs:
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"0"}}}' \
             '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
             '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
-            | timeout 30 docker run -i --rm outbreaks-mcp:ci)
+            | timeout 30 docker run -i --rm disease-mcp:ci)
           echo "$output"
           tools=$(echo "$output" | jq -r 'select(.id == 2) | .result.tools[].name' | sort | tr '\n' ' ')
-          test "$tools" = "outbreaks_get_measures outbreaks_list_countries outbreaks_list_diseases "
+          test "$tools" = "disease_get_measures disease_list_countries disease_list_diseases "

@@ -1,4 +1,4 @@
-# Stdio MCP server. Run with: docker run -i --rm -e OUTBREAKS_API_URL=... outbreaks-mcp
+# Stdio MCP server. Run with: docker run -i --rm -e DISEASE_API_URL=... disease-mcp
 
 # ---- Stage 1: build the release binary ----
 FROM rust:1.94-slim AS builder
@@ -22,9 +22,9 @@ FROM debian:trixie-slim
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/* \
-    && useradd --system --uid 10001 --no-create-home outbreaks
+    && useradd --system --uid 10001 --no-create-home disease
 
-COPY --from=builder /build/target/release/outbreaks-mcp /usr/local/bin/outbreaks-mcp
+COPY --from=builder /build/target/release/disease-mcp /usr/local/bin/disease-mcp
 
-USER outbreaks
-ENTRYPOINT ["/usr/local/bin/outbreaks-mcp"]
+USER disease
+ENTRYPOINT ["/usr/local/bin/disease-mcp"]
