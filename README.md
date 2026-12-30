@@ -16,13 +16,15 @@ All tools are read-only and return the API's JSON as text. Errors (bad dates, AP
 | Tool | Summary | Parameters |
 |------|---------|------------|
 | `disease_list_diseases` | List the diseases that have case and death data. Start here. | none |
-| `disease_list_countries` | List the countries that have data for one disease. | `disease` (full name from `disease_list_diseases`, e.g. `Mpox`) |
-| `disease_get_measures` | Get case and death counts for one disease over a date range, per country. Reporting frequency varies by disease and source. | `disease`; `since`, `until` (inclusive, `YYYY-MM-DD`); `country` (optional, e.g. `France`) |
+| `disease_list_countries` | List the countries one source covers for one disease. | `disease` (full name from `disease_list_diseases`, e.g. `Mpox`); `source` (one of the disease's `sources`, e.g. `WHO`) |
+| `disease_get_measures` | Get case and death counts for one disease from one source over a date range, per country. Reporting frequency varies by disease and source. | `disease`; `source`; `since`, `until` (inclusive, `YYYY-MM-DD`); `country` (optional, e.g. `France`) |
 
-`disease` is the full name, case-insensitive: partial names return nothing.
+`disease` is the full name, case-insensitive: partial names return nothing. `source` is
+required and exact, one of the disease's `sources` from `disease_list_diseases`.
 
 The tool descriptions tell the assistant to:
 
+- query one source at a time and never add two sources' figures together;
 - cite each figure's `source` and `url`;
 - describe a figure as calculated when its `newCasesDerived` or `newDeathsDerived` flag is
   true (calculated from running totals, not published by the source);
